@@ -43,7 +43,8 @@
 <div class="summary"><span>Selected reward</span><strong id="selectedAmount">40 Robux</strong></div>
 <label class="consent"><input id="age" type="checkbox" required><span>I am 18 or older and meet the eligibility requirements of any offer I choose.</span></label>
 <label class="consent"><input id="consent" type="checkbox" required><span>I understand that offers are optional, may be unavailable, and rewards require legitimate verified completion. I consent to opening the third-party offer provider when available.</span></label>
-<div class="preview" id="previewNotice">Preview only — reward processing is not connected. No live offers or Robux are available in this mode.</div>
+<label class="consent"><input id="notificationConsent" type="checkbox" required><span>I agree that my Roblox username, selected amount and request reference will be stored by BloxQuest and sent to its private Telegram rewards group for manual review.</span></label>
+<div class="preview" id="previewNotice">Registration is open. Sponsored offers are not available yet. Registering does not earn or guarantee Robux.</div>
 <button class="primary" type="submit" id="start">Start preview attempt</button>
 <div class="status" id="status" role="status" aria-live="polite"></div>
 </form>
@@ -54,7 +55,7 @@
 <div class="track" id="progress" role="progressbar" aria-label="Attempts remaining" aria-valuemin="0" aria-valuemax="50" aria-valuenow="50"><div id="fill" style="width:100%"></div></div>
 <p class="sub" id="resetLabel">Your timer starts on the first attempt.</p>
 <div class="clock" aria-label="Time until reset"><div class="digit"><strong id="hh">24</strong><small>Hours</small></div><div class="digit"><strong id="mm">00</strong><small>Minutes</small></div><div class="digit"><strong id="ss">00</strong><small>Seconds</small></div></div>
-<p class="hint">Browser-based limit; not an account-wide guarantee. Attempts are not completed offers.</p></section>
+<p class="hint">Browser-based counter; the registration service also limits requests per username over a rolling 24 hours. Requests are not completed offers.</p></section>
 <section class="panel how"><h2>How it works</h2><ol>
 <li><span class="step">1</span><div><b>Pick a reward</b>Choose your preferred Robux amount.</div></li>
 <li><span class="step">2</span><div><b>Review offers</b>Choose an eligible sponsored offer only if you want to participate.</div></li>
@@ -91,7 +92,8 @@ const LOCKER_SCRIPT = "https://d1chbu4sfo2xhu.cloudfront.net/34cc61b.js";
 const LIVE_OFFERS = true;
 // PASTE YOUR PUBLIC HTTPS REGISTRATION ENDPOINT BETWEEN THE QUOTES BELOW.
 // Do not put credentials or private API keys here.
-const REGISTER_ENDPOINT = ""; // PASTE ENDPOINT HERE
+const REGISTER_ENDPOINT = "https://bloxquest-rewards.sinscatbombastic.workers.dev/register";
+const OFFERS_ENABLED = false; // Enable only after verified conversion attribution is integrated.
 const live = LIVE_OFFERS && /^https:\/\//i.test(REGISTER_ENDPOINT);
 const LIMIT = 50, WINDOW_MS = 24*60*60*1000;
 const STORAGE = "bloxquest.attempts.v1." + (live ? "live" : "preview");
@@ -128,7 +130,7 @@ function paint(){
   $("progress").setAttribute("aria-valuenow",left);
   $("resetLabel").textContent=state.startedAt ? "Attempts reset in" : "Your timer starts on the first attempt.";
   start.disabled=busy || !storageOK || left===0;
-  start.textContent=busy ? "Opening…" : !storageOK ? "Browser storage unavailable" : left===0 ? "Daily limit reached" : live ? "View eligible offers" : "Start preview attempt";
+  start.textContent=busy ? "Submitting…" : !storageOK ? "Browser storage unavailable" : left===0 ? "Daily limit reached" : live ? "Register reward request" : "Start preview attempt";
 }
 function countAttempt(){
   const now=Date.now(), state=readState(now);
@@ -158,17 +160,17 @@ function loadLocker(){
   return loader;
 }
 async function register(username,amount){
-  const response=await fetch(REGISTER_ENDPOINT,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({username,amount,ageConfirmed:true,consentConfirmed:true}),signal:AbortSignal.timeout(12000)});
+  const response=await fetch(REGISTER_ENDPOINT,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({username,amount,ageConfirmed:true,consentConfirmed:true,notificationConsent:true}),signal:AbortSignal.timeout(12000)});
   if(!response.ok) throw new Error("Reward registration is unavailable.");
   const result=await response.json();
   if(result.accepted!==true || typeof result.requestId!=="string" || !result.requestId.trim()) throw new Error("Reward registration was not accepted.");
-  return result.requestId;
+  return result;
 }
 form.addEventListener("submit",async event=>{
   event.preventDefault();
   if(busy || !form.reportValidity()) return;
   const username=$("username").value.trim(), amount=chosen();
-  if(!/^[A-Za-z0-9_]{3,20}$/.test(username)||![40,80,160,250].includes(amount)||!$("age").checked||!$("consent").checked){say("Check your username and eligibility confirmations.",true);return;}
+  if(!/^[A-Za-z0-9_]{3,20}$/.test(username)||![40,80,160,250].includes(amount)||!$("age").checked||!$("consent").checked||!$("notificationConsent").checked){say("Check your username and eligibility confirmations.",true);return;}
   if(!storageOK || readState().count>=LIMIT){paint();return;}
   if(!live){
     if(countAttempt()) say("Preview attempt recorded. No offer was opened and no Robux were credited.");
@@ -177,8 +179,13 @@ form.addEventListener("submit",async event=>{
   }
   busy=true;paint();say("Registering your reward request…");
   try {
-    const requestId=await register(username,amount);
+    const result=await register(username,amount);
+    const requestId=result.requestId;
     if(!countAttempt()) throw new Error("Your request was registered, but the browser attempt limit could not be updated. No offer was opened.");
+    if(!OFFERS_ENABLED || result.offerReady!==true){
+      say("Request saved for manual review. Reference: "+requestId+". No offer was opened and no Robux were credited.");
+      return;
+    }
     const open=await loadLocker();
     if(!$("age").checked||!$("consent").checked) throw new Error("Offer consent was withdrawn. No offer was opened.");
     open.call(window);
@@ -187,10 +194,10 @@ form.addEventListener("submit",async event=>{
   finally{busy=false;paint();}
 });
 if(live){
-  $("previewNotice").hidden=true;
+  $("previewNotice").hidden=OFFERS_ENABLED;
   // Replace these with your actual production disclosures before setting LIVE_OFFERS.
-  $("fulfillmentText").textContent="A reward request must be registered and an eligible offer independently verified before fulfillment. Opening or closing the offer window does not confirm completion or credit Robux.";
-  $("privacyText").textContent="When you explicitly continue, your username, selected amount and consent are submitted to the reward service for processing, and the third-party offer provider may process data according to its own terms. The browser stores your attempt count. Never provide a Roblox password.";
+  $("fulfillmentText").textContent="Requests are currently recorded for review only. Sponsored offers are not open yet. No Robux are earned by submitting this form. Future rewards require independently verified eligible offer completion and manual fulfillment.";
+  $("privacyText").textContent="After you give consent and submit, your username, selected amount, timestamp and request ID are recorded in a Cloudflare database and sent to the BloxQuest private Telegram group for manual review. The browser stores your attempt count. Do not submit passwords or financial details.";
 }
 try{const k=STORAGE+".test";localStorage.setItem(k,"1");localStorage.removeItem(k);}catch(_){storageOK=false;}
 paint();
