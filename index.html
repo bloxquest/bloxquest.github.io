@@ -88,8 +88,10 @@ const LOCKER_SCRIPT = "https://d1chbu4sfo2xhu.cloudfront.net/34cc61b.js";
 // It must return {accepted:true, requestId:"..."} only after safely registering the request.
 // Do not accept client claims of completion. Verify authenticated network events server-side.
 // An accepted registration is NOT a completed or delivered reward.
-const LIVE_OFFERS = false;
-const REGISTER_ENDPOINT = "";
+const LIVE_OFFERS = true;
+// PASTE YOUR PUBLIC HTTPS REGISTRATION ENDPOINT BETWEEN THE QUOTES BELOW.
+// Do not put credentials or private API keys here.
+const REGISTER_ENDPOINT = ""; // PASTE ENDPOINT HERE
 const live = LIVE_OFFERS && /^https:\/\//i.test(REGISTER_ENDPOINT);
 const LIMIT = 50, WINDOW_MS = 24*60*60*1000;
 const STORAGE = "bloxquest.attempts.v1." + (live ? "live" : "preview");
