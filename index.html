@@ -44,7 +44,7 @@
 <label class="consent"><input id="age" type="checkbox" required><span>I am 18 or older and meet the eligibility requirements of any offer I choose.</span></label>
 <label class="consent"><input id="consent" type="checkbox" required><span>I understand that offers are optional, may be unavailable, and rewards require legitimate verified completion. I consent to opening the third-party offer provider when available.</span></label>
 <label class="consent"><input id="notificationConsent" type="checkbox" required><span>I agree that my Roblox username, selected amount and request reference will be stored by BloxQuest and sent to its private Telegram rewards group for manual review.</span></label>
-<div class="preview" id="previewNotice">Registration is open. Sponsored offers are not available yet. Registering does not earn or guarantee Robux.</div>
+<div class="preview" id="previewNotice">Manual verification: Keep your request reference. Opening or completing an offer does not automatically credit Robux. Rewards require a legitimate eligible conversion matched to your request.</div>
 <button class="primary" type="submit" id="start">Start preview attempt</button>
 <div class="status" id="status" role="status" aria-live="polite"></div>
 </form>
@@ -76,15 +76,15 @@
 "use strict";
 // Supplied AdBlueMedia integration, copied from the owner's screenshot.
 // Do not change the provider script or load it before explicit consent.
-window.VFSXE_zBI_gqkhdc = {"it":4646146,"key":"f05dc"};
-const LOCKER_SCRIPT = "https://d1chbu4sfo2xhu.cloudfront.net/34cc61b.js";
+window.mQhJZ_Aer_diESuc = {"it":4646146,"key":"f05dc"};
+const LOCKER_SCRIPT = "https://d1chbu4sfo2xhu.cloudfront.net/f0d8e96.js";
 
 // PRODUCTION REQUIREMENTS:
 // Implement an HTTPS backend that registers the request, enforces a per-account limit,
 // correlates approved network conversions with the registered username and reward,
 // and fulfills the reward through an authorized mechanism. Publish real terms,
 // support and privacy notices; obtain network approval for the incentivized offers.
-// Only then set LIVE_OFFERS to true and provide the HTTPS endpoint.
+// Owner is responsible for matching legitimate approved conversions before fulfillment. Manual review only; automatic matching is not connected.
 // Backend POST receives {username, amount, ageConfirmed, consentConfirmed}.
 // It must return {accepted:true, requestId:"..."} only after safely registering the request.
 // Do not accept client claims of completion. Verify authenticated network events server-side.
@@ -93,7 +93,7 @@ const LIVE_OFFERS = true;
 // PASTE YOUR PUBLIC HTTPS REGISTRATION ENDPOINT BETWEEN THE QUOTES BELOW.
 // Do not put credentials or private API keys here.
 const REGISTER_ENDPOINT = "https://bloxquest-rewards.sinscatbombastic.workers.dev/register";
-const OFFERS_ENABLED = false; // Enable only after verified conversion attribution is integrated.
+const OFFERS_ENABLED = true; // Owner handles verification and fulfillment manually. No automated conversion verification.
 const live = LIVE_OFFERS && /^https:\/\//i.test(REGISTER_ENDPOINT);
 const LIMIT = 50, WINDOW_MS = 24*60*60*1000;
 const STORAGE = "bloxquest.attempts.v1." + (live ? "live" : "preview");
@@ -130,7 +130,7 @@ function paint(){
   $("progress").setAttribute("aria-valuenow",left);
   $("resetLabel").textContent=state.startedAt ? "Attempts reset in" : "Your timer starts on the first attempt.";
   start.disabled=busy || !storageOK || left===0;
-  start.textContent=busy ? "Submitting…" : !storageOK ? "Browser storage unavailable" : left===0 ? "Daily limit reached" : live ? "Register reward request" : "Start preview attempt";
+  start.textContent=busy ? "Submitting…" : !storageOK ? "Browser storage unavailable" : left===0 ? "Daily limit reached" : live ? "Register and view offers" : "Start preview attempt";
 }
 function countAttempt(){
   const now=Date.now(), state=readState(now);
@@ -143,7 +143,7 @@ form.addEventListener("change",()=>$("selectedAmount").textContent=chosen()+" Ro
 // Use the new locker function from the supplied integration screen.
 // Check its export before opening; never auto-trigger.
 function lockerOpen(){
-  return typeof window._ET === "function" ? window._ET : undefined;
+  return typeof window._RH === "function" ? window._RH : undefined;
 }
 function loadLocker(){
   if(lockerOpen()) return Promise.resolve(lockerOpen());
@@ -182,22 +182,23 @@ form.addEventListener("submit",async event=>{
     const result=await register(username,amount);
     const requestId=result.requestId;
     if(!countAttempt()) throw new Error("Your request was registered, but the browser attempt limit could not be updated. No offer was opened.");
-    if(!OFFERS_ENABLED || result.offerReady!==true){
+    if(!OFFERS_ENABLED || result.status!=="pending"){
       say("Request saved for manual review. Reference: "+requestId+". No offer was opened and no Robux were credited.");
       return;
     }
+    say("Request registered. Keep your reference: "+requestId+". Opening eligible sponsored offers…");
     const open=await loadLocker();
     if(!$("age").checked||!$("consent").checked) throw new Error("Offer consent was withdrawn. No offer was opened.");
     open.call(window);
-    say("Offer window requested. Request "+requestId+" is not a verified completion or delivered reward.");
+    say("Offer window opened. Keep reference "+requestId+". Pending manual verification; no Robux have been credited.");
   }catch(error){say(error instanceof Error ? error.message : "Unable to open offers. No reward was credited.",true);}
   finally{busy=false;paint();}
 });
 if(live){
-  $("previewNotice").hidden=OFFERS_ENABLED;
+  $("previewNotice").hidden=false;
   // Replace these with your actual production disclosures before setting LIVE_OFFERS.
-  $("fulfillmentText").textContent="Requests are currently recorded for review only. Sponsored offers are not open yet. No Robux are earned by submitting this form. Future rewards require independently verified eligible offer completion and manual fulfillment.";
-  $("privacyText").textContent="After you give consent and submit, your username, selected amount, timestamp and request ID are recorded in a Cloudflare database and sent to the BloxQuest private Telegram group for manual review. The browser stores your attempt count. Do not submit passwords or financial details.";
+  $("fulfillmentText").textContent="BloxQuest manually reviews requests and checks approved eligible conversions against reward requests before fulfilling them. Submitting your username or opening the locker does not earn Robux. Keep your request reference; only a legitimate matched conversion qualifies. There is no automated delivery or verification.";
+  $("privacyText").textContent="After you give consent and submit, your username, selected amount, timestamp and request ID are recorded in a Cloudflare database and sent to the BloxQuest private Telegram group for manual review. The offer provider separately handles data under its own terms. The browser stores your attempt count. Do not submit passwords or financial details.";
 }
 try{const k=STORAGE+".test";localStorage.setItem(k,"1");localStorage.removeItem(k);}catch(_){storageOK=false;}
 paint();
