@@ -75,8 +75,8 @@
 "use strict";
 // Supplied AdBlueMedia integration, copied from the owner's screenshot.
 // Do not change the provider script or load it before explicit consent.
-window.W1XoO_Uob_RJkRac = {"it":4644577,"key":"c0871"};
-const LOCKER_SCRIPT = "https://d1chbu4sfo2xhu.cloudfront.net/46f3a95.js";
+window.VFSXE_zBI_gqkhdc = {"it":4646146,"key":"f05dc"};
+const LOCKER_SCRIPT = "https://d1chbu4sfo2xhu.cloudfront.net/34cc61b.js";
 
 // PRODUCTION REQUIREMENTS:
 // Implement an HTTPS backend that registers the request, enforces a per-account limit,
@@ -136,10 +136,10 @@ function countAttempt(){
 function chosen(){return Number(form.elements.amount.value)}
 form.addEventListener("change",()=>$("selectedAmount").textContent=chosen()+" Robux");
 
-// The screenshot's open function uses visually similar lowercase l / capital I.
-// Check the provider's exported function before opening; never auto-trigger.
+// Use the new locker function from the supplied integration screen.
+// Check its export before opening; never auto-trigger.
 function lockerOpen(){
-  return [window._lI,window._1I].find(fn=>typeof fn==="function");
+  return typeof window._ET === "function" ? window._ET : undefined;
 }
 function loadLocker(){
   if(lockerOpen()) return Promise.resolve(lockerOpen());
